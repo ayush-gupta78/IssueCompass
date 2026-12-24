@@ -118,7 +118,7 @@ assert.notEqual(command(["discover", "--level", "invalid"]).status, 0);
 assert.match(
   ok(
     command(["auth", "status"], {
-      PATH: "/usr/bin:/bin",
+      PATH: env.PATH,
       GITHUB_TOKEN: "controlled-test-token",
     }),
   ),

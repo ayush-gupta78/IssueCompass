@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+.env*
+!.env.example
+*.tgz
+results.csv
+.next/
+next-env.d.ts
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+.vercel/
+
+# Playwright authentication state (may contain session cookies).
+**/playwright/.auth/

@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+SPECIFICATION.md
+**/dist
+**/.next
+**/next-env.d.ts
+**/test-results
+**/playwright-report

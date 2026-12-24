@@ -1,0 +1,26 @@
+name: Release preparation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+  artifacts:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter issuecompass bundle
+      - run: npm pack --pack-destination "$RUNNER_TEMP"
+        working-directory: apps/cli
+      - uses: actions/upload-artifact@v6
+        with:
+          name: issuecompass-npm-tarball
+          path: ${{ runner.temp }}/issuecompass-*.tgz
+          if-no-files-found: error

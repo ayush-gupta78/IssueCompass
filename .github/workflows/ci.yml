@@ -1,0 +1,59 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: issuecompass
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: issuecompass_test
+        ports: [5432:5432]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 8
+    env:
+      TEST_DATABASE_URL: postgresql://issuecompass:ci-only-password@127.0.0.1:5432/issuecompass_test
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - name: Apply and recheck migrations
+        run: |
+          export DATABASE_URL="$TEST_DATABASE_URL"
+          pnpm --filter @issuecompass/database migrate
+          pnpm --filter @issuecompass/database migrate
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm audit --audit-level high
+      - run: pnpm audit --prod --audit-level moderate
+      - run: pnpm smoke:cli
+      - run: pnpm --filter @issuecompass/web exec playwright install --with-deps chromium
+      - name: Run Playwright against production
+        env:
+          AUTH_URL: http://127.0.0.1:3124
+          AUTH_GITHUB_ID: local-test-only
+          AUTH_GITHUB_SECRET: local-test-only
+        run: |
+          export DATABASE_URL="$TEST_DATABASE_URL"
+          export AUTH_SECRET="$(openssl rand -hex 32)"
+          pnpm --filter @issuecompass/web start --hostname 127.0.0.1 --port 3124 > "$RUNNER_TEMP/issuecompass.log" 2>&1 &
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:3124/account -o /dev/null; then break; fi
+            sleep 1
+          done
+          pnpm test:e2e
